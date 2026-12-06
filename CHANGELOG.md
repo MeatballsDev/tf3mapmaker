@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Import card** in the result panel: everything to enter in TF3 in one box (map size, ratio, climate,
+  min / max height, water level, map name), with **Copy all** and click-to-copy on each number.
+- **Import checklist** behind a "Need help importing into TF3?" link under it, filled in with this map's
+  name and values, with tick boxes. It replaces
+  the old "How to import" section. The other numbers moved to **Map details**.
+
 ## v0.8 — 2026-12-06
 
 - **"Install into TF3" removed.** The tool no longer writes into the game folder. Use **Download for TF3

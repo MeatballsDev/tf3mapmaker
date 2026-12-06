@@ -34,6 +34,27 @@ details.more > summary::before { content: "▸"; display: inline-block; width: 1
 details.more[open] > summary::before { transform: rotate(90deg); }
 details.more[open] { padding-bottom: 8px; }
 details.more > summary:hover { color: var(--text); }
+.imp { margin: 10px 0 8px; padding: 10px; background: var(--input); border: 1px solid var(--accent); border-radius: 6px; }
+.impHead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.impGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.impGrid div, .impFile { background: #1b2028; border-radius: 5px; padding: 5px 8px; min-width: 0; }
+.impGrid small, .impFile small { display: block; font-size: 11px; color: var(--muted); }
+.impGrid b { display: block; color: var(--accent); font: 600 14px ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.impGrid b.num { cursor: copy; }
+.impGrid b.num:hover { text-decoration: underline dotted; }
+.impGrid b.copied, .imp .copied { color: #7fd17f; }
+.impFile { margin-top: 6px; }
+.impFile code { color: var(--accent); overflow-wrap: anywhere; }
+details.help { margin: 0 0 10px; }
+details.help summary { cursor: pointer; color: var(--accent); font-size: 12.5px; }
+details.help summary:hover { text-decoration: underline; }
+details.help[open] summary { margin-bottom: 4px; }
+ol.steps { margin: 0 0 10px; padding-left: 20px; font-size: 12.5px; color: var(--muted); }
+ol.steps li { margin: 5px 0; }
+ol.steps label { display: inline; margin: 0; color: inherit; cursor: pointer; }
+ol.steps input { display: inline-block; width: auto; margin: 0 4px 0 0; vertical-align: -2px; accent-color: var(--accent); }
+ol.steps li:has(input:checked) { opacity: .5; text-decoration: line-through; }
+ol.steps b { color: var(--text, #e6e6e6); }
 .settings .enter { margin: -2px 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .settings .vals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
 .settings .vals div { background: #1b2028; border-radius: 5px; padding: 5px 8px; }

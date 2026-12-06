@@ -180,10 +180,12 @@
       <h2><span class="n">✓</span>Result</h2>
       <canvas id="previewCv" title="Open the big preview"></canvas>
       <button id="previewBtn" type="button" class="secondary">Open map preview</button>
-      <div class="settings" id="settingsOut"></div>
+      <div id="importOut"></div>
       <button id="dlZip" type="button" class="primary">Download for TF3 (.zip)</button>
-      <p class="hint">Extract it into your TF3 userdata folder (the one with <code>heightmaps</code> and
-        <code>towns_industries</code>).</p>
+      <details class="more">
+        <summary>Map details</summary>
+        <div class="settings" id="settingsOut"></div>
+      </details>
       <details class="more">
         <summary>Single files</summary>
         <div class="dl">
@@ -191,16 +193,6 @@
           <button id="dlLua" type="button" class="secondary">Towns .lua</button>
           <button id="dlPrev" type="button" class="secondary">Preview .png</button>
         </div>
-      </details>
-      <details class="more">
-        <summary>How to import in Transport Fever 3</summary>
-        <ol>
-          <li>Click <b>Download for TF3</b> and extract the zip into your TF3 userdata folder.</li>
-          <li>Map editor: choose the <b>same size, ratio and climate</b>, pick the heightmap, enter the min / max / water level shown above, Import.</li>
-          <li>Import the towns file (Towns / Industries → Import, keep industries off), then let the editor
-            generate industries — it builds its supply chains around the towns.</li>
-          <li>Biomes tab (only after the heightmap): pick the masks, apply. Save + reload to clear gridlines.</li>
-        </ol>
       </details>
     </section>
 

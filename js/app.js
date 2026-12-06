@@ -956,10 +956,43 @@ function showResult(preview, min, max, water, nTowns, wetFrac, slopes, { exag, c
   const cv = $('previewCv');
   cv.width = preview.width; cv.height = preview.height;
   cv.getContext('2d').drawImage(preview, 0, 0);
-  $('settingsOut').innerHTML = `
-    <div class="enter"><span>Enter in the TF3 map editor</span>
-      <div class="vals"><div><small>Min</small><b>${min} m</b></div><div><small>Max</small><b>${max} m</b></div><div><small>Water level</small><b>${water} m</b></div></div>
+  const m = result.meta, n = result.name, hasBiomes = result.biomeFiles?.length > 0;
+  const ratio = `${m.aspectRatio}${m.aspectRatio !== '1:1' ? (m.landscape ? ' landscape' : ' portrait') : ''}`;
+  const climate = CLIMATE_NAMES[S.climate];
+  $('importOut').innerHTML = `
+    <div class="imp">
+      <div class="impHead"><b>TF3 import values</b><button type="button" class="link" id="copyImport">Copy all</button></div>
+      <div class="impGrid">
+        <div><small>Map size</small><b>${m.mapSize}</b></div>
+        <div><small>Ratio</small><b>${ratio}</b></div>
+        <div><small>Climate</small><b>${climate}</b></div>
+        <div><small>Min height</small><b class="num" title="Click to copy">${min}</b></div>
+        <div><small>Max height</small><b class="num" title="Click to copy">${max}</b></div>
+        <div><small>Water level</small><b class="num" title="Click to copy">${water}</b></div>
+      </div>
+      <div class="impFile"><small>Map name</small><code>${n}</code></div>
     </div>
+    <details class="help">
+    <summary>Need help importing into TF3? Show the steps</summary>
+    <ol class="steps">
+      <li><label><input type="checkbox"> <b>Download for TF3</b> below and extract the zip into your TF3 userdata folder.</label></li>
+      <li><label><input type="checkbox"> TF3 → Map editor → new map: <b>${m.mapSize}</b>, <b>${ratio}</b>, climate <b>${climate}</b>.</label></li>
+      <li><label><input type="checkbox"> Terrain → heightmap <b>${n}</b>: min <b>${min}</b>, max <b>${max}</b>, water level <b>${water}</b> → Import.</label></li>
+      <li><label><input type="checkbox"> Towns / Industries → import <b>${n}</b> (towns only), then let the editor generate industries.</label></li>
+      ${hasBiomes ? `<li><label><input type="checkbox"> Biomes tab: pick the <b>${n}_…</b> masks and apply.</label></li>` : ''}
+      <li><label><input type="checkbox"> Save the map${hasBiomes ? ' and load it again (clears the biome gridlines)' : ''}.</label></li>
+    </ol>
+    </details>`;
+  const copy = async (txt, el) => {
+    if (el.classList.contains('copied')) return;
+    try { await navigator.clipboard.writeText(txt); } catch { return; }
+    const old = el.textContent; el.textContent = 'Copied'; el.classList.add('copied');
+    setTimeout(() => { el.textContent = old; el.classList.remove('copied'); }, 1200);
+  };
+  $('copyImport').onclick = e => copy(
+    `TF3 map: ${n}\nMap size: ${m.mapSize}\nRatio: ${ratio}\nClimate: ${climate}\nMin height: ${min}\nMax height: ${max}\nWater level: ${water}`, e.target);
+  for (const b of $('importOut').querySelectorAll('.num')) b.onclick = () => copy(b.textContent, b);
+  $('settingsOut').innerHTML = `
     <div class="kv"><span>Towns</span><code>${nTowns}</code></div>
     <div class="kv"><span>Under water</span><code>${(wetFrac * 100).toFixed(1)} %</code></div>
     ${result.meta.water?.baseLevel ? `<div class="kv"><span>Water level is at</span><code>${result.meta.water.baseLevel.why === 'sea' ? 'the sea' : `real ${Math.round(result.meta.water.baseLevel.realM)} m (${result.meta.water.baseLevel.why})`}</code></div>` : ''}
