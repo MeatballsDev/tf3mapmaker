@@ -975,7 +975,7 @@ function showResult(preview, min, max, water, nTowns, wetFrac, slopes, { exag, c
     <details class="help">
     <summary>Need help importing into TF3? Show the steps</summary>
     <ol class="steps">
-      <li><label><input type="checkbox"> <b>Download for TF3</b> below and extract the zip into your TF3 userdata folder.</label></li>
+      <li><label><input type="checkbox"> <b>Download for TF3</b> below and extract the zip into your TF3 userdata folder (the one with the <b>heightmaps</b> and <b>towns_industries</b> folders).</label></li>
       <li><label><input type="checkbox"> TF3 → Map editor → new map: <b>${m.mapSize}</b>, <b>${ratio}</b>, climate <b>${climate}</b>.</label></li>
       <li><label><input type="checkbox"> Terrain → heightmap <b>${n}</b>: min <b>${min}</b>, max <b>${max}</b>, water level <b>${water}</b> → Import.</label></li>
       <li><label><input type="checkbox"> Towns / Industries → import <b>${n}</b> (towns only), then let the editor generate industries.</label></li>
