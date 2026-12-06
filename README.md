@@ -3,7 +3,9 @@
 Browser tool that turns a real-world area into a **Transport Fever 3** map:
 16-bit heightmap, water carved from OpenStreetMap, and a towns file — sized exactly to TF3's map sizes.
 
-## Run
+**Use it online:** https://meatballsdev.github.io/tf3mapmaker/ (nothing to install).
+
+## Run locally
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File serve.ps1
