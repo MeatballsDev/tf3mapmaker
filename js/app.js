@@ -23,6 +23,7 @@ const DETAIL = {
 
 // ---------- state ----------
 const STORE_KEY = 'tf3mapmaker.v1';
+const APP_VERSION = (document.querySelector('footer .ver')?.textContent.match(/v[\d.]+/) || [''])[0];
 const defaults = {
   center: [59.3293, 18.0686], zoom: 10, sizeId: 'small', ratio: '1:1', landscape: false, rotation: 0, scale: 1,
   projection: 'mercator', autoHeight: true, maxSlope: 12, mountain: 0, slopeCap: 35,
@@ -714,7 +715,7 @@ $('genBtn').onclick = async () => {
     ].join('\r\n');
 
     const previewData = { name, hm, W, H, water, min, max, biomeGray, towns: townList, Wm, Hm, mpp: METERS_PER_PIXEL };
-    result = { name, pngBlob, lua, previewBlob, meta, settingsTxt, biomeFiles, biomeInfo, previewData };
+    result = { name, pngBlob, lua, previewBlob, meta, settingsTxt, biomeFiles, biomeInfo, previewData, settings: { ...S } };
     showResult(preview, min, max, water, townList.length, belowWater / hm.length, slopes, { exag, curveInfo });
     openPreview(previewData);
     progress(1);
@@ -1039,11 +1040,62 @@ $('dlZip').onclick = async () => {
     { name: `towns_industries/${n}.lua`, data: text(result.lua) },
     { name: `tf3mapmaker/${n}/settings.txt`, data: text(result.settingsTxt) },
     { name: `tf3mapmaker/${n}/metadata.json`, data: text(JSON.stringify(result.meta, null, 2)) },
+    { name: `tf3mapmaker/${n}/${n}_settings.json`, data: text(settingsJSON(result.settings)) },
     { name: `tf3mapmaker/${n}/preview.png`, data: await bytes(result.previewBlob) },
     ...await Promise.all((result.biomeFiles || []).map(async f => ({ name: `biomes/${n}_${f.layer}.png`, data: await bytes(f.blob) }))),
   ]);
   download(zip, `${n}_tf3.zip`);
 };
+
+// ---------- settings file (save / load) ----------
+function settingsJSON(settings = S) {
+  const out = {};
+  for (const k of Object.keys(defaults)) if (k in settings) out[k] = settings[k];
+  return JSON.stringify({ generator: 'tf3mapmaker', kind: 'settings', version: APP_VERSION, saved: new Date().toISOString(), settings: out }, null, 2);
+}
+
+/** Keep only known keys whose value has the same type as the default; returns { clean, skipped }. */
+function cleanSettings(obj) {
+  const clean = {}, skipped = [];
+  for (const [k, v] of Object.entries(obj || {})) {
+    if (!(k in defaults)) continue;
+    const d = defaults[k];
+    const ok = Array.isArray(d)
+      ? Array.isArray(v) && v.every(x => typeof x === typeof (d[0] ?? x)) && (k !== 'center' || (v.length === 2 && v.every(Number.isFinite)))
+      : typeof v === typeof d && (typeof v !== 'number' || Number.isFinite(v));
+    if (ok) clean[k] = v; else skipped.push(k);
+  }
+  return { clean, skipped };
+}
+
+$('exportBtn').onclick = () => {
+  save();
+  download(new Blob([settingsJSON()], { type: 'application/json' }), `${safeName()}_settings.json`);
+};
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    if (file.size > 1e6) throw new Error('that file is too big to be a settings file');
+    const data = JSON.parse(await file.text());
+    const raw = data && data.generator === 'tf3mapmaker' && data.settings ? data.settings : null;
+    if (!raw) throw new Error('not a TF3 Map Maker settings file');
+    const { clean, skipped } = cleanSettings(raw);
+    if (!Object.keys(clean).length) throw new Error('no usable settings in the file');
+    if (result && !confirm('Load these settings? The map you generated will be cleared (download it first if you want to keep it).')) return;
+    localStorage.setItem(STORE_KEY, JSON.stringify({ ...defaults, ...clean, waterV: 2 }));
+    if (skipped.length) sessionStorage.setItem('tf3mm.importNote', `Some settings were not understood and kept their defaults: ${skipped.join(', ')}`);
+    location.reload();
+  } catch (err) {
+    status(`Could not load settings: ${err.message}`, true);
+  }
+};
+{
+  const note = sessionStorage.getItem('tf3mm.importNote');
+  if (note) { sessionStorage.removeItem('tf3mm.importNote'); status(note); }
+}
 
 updateArea(false);
 map.fitBounds(areaPoly.getBounds(), { padding: [30, 30] });

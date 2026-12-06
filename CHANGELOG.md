@@ -11,6 +11,9 @@
 - **Import checklist** behind a "Need help importing into TF3?" link under it, filled in with this map's
   name and values, with tick boxes. It replaces
   the old "How to import" section. The other numbers moved to **Map details**.
+- **Save / load settings:** two buttons under Towns save the area, map size and every option to a small
+  `.json` file and load it again later (or on another PC). The TF3 zip now includes the settings file of
+  that map too, so you can reload exactly what made it.
 - **Faster generation** (a very large map went from about 37 s to about 21 s, or 17 s when you generate the
   same area again) with the same result:
   - Elevation tiles download from four equivalent addresses at once, and recent tiles are kept in the
