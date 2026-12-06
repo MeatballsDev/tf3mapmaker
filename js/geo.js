@@ -21,6 +21,12 @@ export function makeFrame(lat0, lon0, rotationDeg, projection = 'mercator') {
         const mx = mx0 + e / k, my = my0 + n / k;
         return [(2 * Math.atan(Math.exp(my / R)) - Math.PI / 2) / D2R, mx / R / D2R];
       },
+      /** Web Mercator tile-pixel coordinates at zoom z are affine in map metres: no trig per point.
+       *  Returns [ax, bx, cx, ay, by, cy] with px = ax*x + bx*y + cx, py = ay*x + by*y + cy. */
+      tilePxAffine(z) {
+        const N = 256 * 2 ** z, f = N / (2 * Math.PI * R);
+        return [c / k * f, s / k * f, N / 2 + mx0 * f, s / k * f, -c / k * f, N / 2 - my0 * f];
+      },
       toLocal(lat, lon) {
         const e = (R * lon * D2R - mx0) * k;
         const n = (R * Math.log(Math.tan(Math.PI / 4 + lat * D2R / 2)) - my0) * k;

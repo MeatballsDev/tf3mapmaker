@@ -357,23 +357,49 @@ export function removeSpecks(mask, cover, sea, mw, mh, minPx) {
  */
 /** Separable square min filter (radius r) with a monotonic deque, O(n). */
 function minFilter(src, w, h, r) {
-  const tmp = new Float32Array(src.length), out = new Float32Array(src.length);
-  const q = new Int32Array(Math.max(w, h) + 2 * r + 2);
-  const pass = (get, set, len, lines) => {
-    for (let l = 0; l < lines; l++) {
-      let head = 0, tail = 0;
-      for (let i = 0; i < len + r; i++) {
-        if (i < len) { const v = get(l, i); while (tail > head && get(l, q[tail - 1]) >= v) tail--; q[tail++] = i; }
-        const c = i - r;
-        if (c < 0) continue;
-        while (q[head] < c - r) head++;
-        set(l, c, get(l, q[head]));
-      }
+  // Min over a (2r+1)² window, clipped at the edges. Van Herk / Gil-Werman: per block of 2r+1 samples a
+  // running min forwards (g) and backwards (b), so each window is min(b[start], g[end]) — exact, O(1) per
+  // pixel. The vertical pass works on whole rows at a time (no column walks through memory).
+  const k = 2 * r + 1;
+  // horizontal, one row at a time, padded with +∞ so windows clip at the edges
+  const n = w + 2 * r, g = new Float32Array(n), b = new Float32Array(n), tmp = new Float32Array(src.length);
+  for (let y = 0; y < h; y++) {
+    const o = y * w;
+    for (let i = 0; i < n; i++) {
+      const x = i - r, v = x >= 0 && x < w ? src[o + x] : Infinity;
+      g[i] = i % k === 0 ? v : Math.min(g[i - 1], v);
     }
-  };
-  pass((y, x) => src[y * w + x], (y, x, v) => { tmp[y * w + x] = v; }, w, h);
-  pass((x, y) => tmp[y * w + x], (x, y, v) => { out[y * w + x] = v; }, h, w);
-  return out;
+    for (let i = n - 1; i >= 0; i--) {
+      const x = i - r, v = x >= 0 && x < w ? src[o + x] : Infinity;
+      b[i] = (i + 1) % k === 0 || i === n - 1 ? v : Math.min(b[i + 1], v);
+    }
+    for (let x = 0; x < w; x++) tmp[o + x] = Math.min(b[x], g[x + 2 * r]); // window [x-r, x+r] → padded [x, x+2r]
+  }
+  // vertical: the same on rows (index i = padded row number). G (forward) is stored; the backward min
+  // is rolled in one row buffer while the result is written in place over tmp (rows read later are
+  // always above the rows already written).
+  const m = h + 2 * r, G = new Float32Array(m * w), Bn = new Float32Array(w);
+  for (let i = 0; i < m; i++) {
+    const y = i - r, d = i * w, start = i % k === 0;
+    if (y < 0 || y >= h) { if (start) G.fill(Infinity, d, d + w); else G.copyWithin(d, d - w, d); continue; }
+    const o = y * w;
+    if (start) for (let x = 0; x < w; x++) G[d + x] = tmp[o + x];
+    else for (let x = 0; x < w; x++) { const a = G[d - w + x], v = tmp[o + x]; G[d + x] = a < v ? a : v; }
+  }
+  for (let i = m - 1; i >= 0; i--) {
+    const y = i - r, fresh = (i + 1) % k === 0 || i === m - 1;
+    if (y < 0 || y >= h) { if (fresh) Bn.fill(Infinity); }
+    else {
+      const o = y * w;
+      if (fresh) for (let x = 0; x < w; x++) Bn[x] = tmp[o + x];
+      else for (let x = 0; x < w; x++) { const a = Bn[x], v = tmp[o + x]; Bn[x] = a < v ? a : v; }
+    }
+    if (i < h) { // output row i: window = padded rows [i, i+2r]
+      const go = (i + 2 * r) * w, o = i * w;
+      for (let x = 0; x < w; x++) { const a = Bn[x], c = G[go + x]; tmp[o + x] = a < c ? a : c; }
+    }
+  }
+  return tmp;
 }
 
 function lowerBasins(hm, W, H, lift, mw, mh, scale, grade, floorH, waterLevel) {
@@ -460,8 +486,11 @@ function lowerBasins(hm, W, H, lift, mw, mh, scale, grade, floorH, waterLevel) {
 }
 
 function boxBlur2(src, w, h, r) {
+  // Two passes of a separable box blur. The vertical pass keeps one running sum per column and walks the
+  // rows in order (same arithmetic as walking each column, much kinder to the CPU cache).
   let a = Float32Array.from(src), b = new Float32Array(src.length);
-  const n = 2 * r + 1;
+  const n = 2 * r + 1, S = new Float64Array(w);
+  const row = y => (y < 0 ? 0 : y > h - 1 ? h - 1 : y) * w;
   for (let pass = 0; pass < 2; pass++) {
     for (let y = 0; y < h; y++) { // horizontal
       const o = y * w; let s = 0;
@@ -471,13 +500,11 @@ function boxBlur2(src, w, h, r) {
         s += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)];
       }
     }
-    for (let x = 0; x < w; x++) { // vertical
-      let s = 0;
-      for (let y = -r; y <= r; y++) s += b[Math.min(h - 1, Math.max(0, y)) * w + x];
-      for (let y = 0; y < h; y++) {
-        a[y * w + x] = s / n;
-        s += b[Math.min(h - 1, y + r + 1) * w + x] - b[Math.max(0, y - r) * w + x];
-      }
+    S.fill(0); // vertical
+    for (let y = -r; y <= r; y++) { const o = row(y); for (let x = 0; x < w; x++) S[x] += b[o + x]; }
+    for (let y = 0; y < h; y++) {
+      const o = y * w, add = row(y + r + 1), sub = row(y - r);
+      for (let x = 0; x < w; x++) { a[o + x] = S[x] / n; S[x] += b[add + x] - b[sub + x]; }
     }
   }
   return a;
@@ -505,13 +532,24 @@ function smoothShore(hm, W, H, state, mw, mh, scale, cover, waterLevel, radius) 
     const w = isW[i] === 1;
     if (w !== (isW[i - 1] === 1) || w !== (isW[i + 1] === 1) || w !== (isW[i - W] === 1) || w !== (isW[i + W] === 1)) band[i] = 1;
   }
-  const R = radius + 1;
-  for (let pass = 0; pass < R; pass++) {
-    const prev = band.slice();
-    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-      const i = y * W + x;
-      if (!prev[i] && (prev[i - 1] || prev[i + 1] || prev[i - W] || prev[i + W])) band[i] = 1;
-    }
+  // grow the band by R = radius + 1 steps: exact 4-neighbour (L1) distance transform over the interior
+  const R = radius + 1, BIG = 65535;
+  const dist = new Uint16Array(W * H).fill(BIG);
+  for (let i = 0; i < W * H; i++) if (band[i]) dist[i] = 0;
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x;
+    let d = dist[i];
+    if (x > 1 && dist[i - 1] + 1 < d) d = dist[i - 1] + 1;
+    if (y > 1 && dist[i - W] + 1 < d) d = dist[i - W] + 1;
+    dist[i] = d;
+  }
+  for (let y = H - 2; y >= 1; y--) for (let x = W - 2; x >= 1; x--) {
+    const i = y * W + x;
+    let d = dist[i];
+    if (x < W - 2 && dist[i + 1] + 1 < d) d = dist[i + 1] + 1;
+    if (y < H - 2 && dist[i + W] + 1 < d) d = dist[i + W] + 1;
+    dist[i] = d;
+    if (d <= R) band[i] = 1;
   }
   // sub-pixel coastline: land pixels partly covered by water lean toward the water surface
   if (cover) {
@@ -539,14 +577,17 @@ function smoothShore(hm, W, H, state, mw, mh, scale, cover, waterLevel, radius) 
       s += src[o + Math.min(W - 1, x + radius + 1)] - src[o + Math.max(0, x - radius)];
     }
   }
-  for (let x = 0; x < W; x++) {
-    let s = 0;
-    for (let k = -radius; k <= radius; k++) s += tmp[Math.min(H - 1, Math.max(0, k)) * W + x];
-    for (let y = 0; y < H; y++) {
-      const i = y * W + x;
+  // vertical pass row by row (cache-friendly), one running sum per column
+  const S = new Float64Array(W);
+  const rowOf = y => (y < 0 ? 0 : y > H - 1 ? H - 1 : y) * W;
+  for (let k = -radius; k <= radius; k++) { const o = rowOf(k); for (let x = 0; x < W; x++) S[x] += tmp[o + x]; }
+  for (let y = 0; y < H; y++) {
+    const o = y * W, add = rowOf(y + radius + 1), sub = rowOf(y - radius);
+    for (let x = 0; x < W; x++) {
+      const i = o + x;
       // carved water stays wet: narrow rivers (a few px wide) would otherwise be blurred up with their banks
-      if (band[i]) hm[i] = isW[i] === 1 ? Math.min(s / win, waterLevel - 1) : s / win;
-      s += tmp[Math.min(H - 1, y + radius + 1) * W + x] - tmp[Math.max(0, y - radius) * W + x];
+      if (band[i]) hm[i] = isW[i] === 1 ? Math.min(S[x] / win, waterLevel - 1) : S[x] / win;
+      S[x] += tmp[add + x] - tmp[sub + x];
     }
   }
 }

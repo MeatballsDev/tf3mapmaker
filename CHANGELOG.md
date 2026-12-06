@@ -11,6 +11,13 @@
 - **Import checklist** behind a "Need help importing into TF3?" link under it, filled in with this map's
   name and values, with tick boxes. It replaces
   the old "How to import" section. The other numbers moved to **Map details**.
+- **Faster generation** (a very large map went from about 37 s to about 21 s, or 17 s when you generate the
+  same area again) with the same result:
+  - Elevation tiles download from four equivalent addresses at once, and recent tiles are kept in the
+    browser, so generating the same area again with other settings skips most of the download.
+  - Heightmap sampling skips per-pixel trigonometry (Web Mercator pixels are a straight function of map
+    metres).
+  - Water carving uses faster exact min and blur filters, and shore smoothing uses a distance transform.
 
 ## v0.8 — 2026-12-06
 

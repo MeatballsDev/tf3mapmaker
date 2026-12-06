@@ -2,24 +2,68 @@
 // https://registry.opendata.aws/terrain-tiles/  elevation = R*256 + G + B/256 - 32768
 import { lonToPx, latToPx, tileRange, tileCount } from './geo.js';
 
-const TILE_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+// The same bucket answers on several hostnames. Browsers allow only ~6 connections per HTTP/1.1
+// host, so spreading tiles over them (deterministically, so cache keys stay stable) multiplies throughput.
+const TILE_HOSTS = [
+  'https://s3.amazonaws.com/elevation-tiles-prod',
+  'https://elevation-tiles-prod.s3.amazonaws.com',
+  'https://elevation-tiles-prod.s3.us-east-1.amazonaws.com',
+  'https://s3.us-east-1.amazonaws.com/elevation-tiles-prod',
+];
+const TILE_PATH = (z, x, y) => `/terrarium/${z}/${x}/${y}.png`;
+const hostFor = (x, y) => TILE_HOSTS[(x + 2 * y) & 3];
+
+// Tiles never change (the dataset is frozen), so keep recent ones in Cache Storage:
+// generating the same area again with other settings skips the network.
+const CACHE_NAME = 'tf3mm-terrain-v1', CACHE_MAX = 1000; // ~120 kB per tile
+let cachePromise = null;
+function tileCache() {
+  if (!cachePromise) cachePromise = (globalThis.caches ? caches.open(CACHE_NAME) : Promise.reject()).catch(() => null);
+  return cachePromise;
+}
+async function trimCache() {
+  const cache = await tileCache();
+  if (!cache) return;
+  try {
+    const keys = await cache.keys(); // insertion order: oldest first
+    for (let i = 0; i < keys.length - CACHE_MAX; i++) await cache.delete(keys[i]);
+  } catch { /* best effort */ }
+}
+
+async function decodeTile(blob) {
+  const bmp = await createImageBitmap(blob);
+  const cv = new OffscreenCanvas(256, 256);
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bmp, 0, 0);
+  bmp.close?.();
+  const d = ctx.getImageData(0, 0, 256, 256).data;
+  const out = new Float32Array(256 * 256);
+  for (let i = 0, j = 0; i < out.length; i++, j += 4) out[i] = d[j] * 256 + d[j + 1] + d[j + 2] / 256 - 32768;
+  return out;
+}
 
 async function fetchTile(z, x, y, signal) {
   const n = 2 ** z;
   const xx = ((x % n) + n) % n;
   if (y < 0 || y >= n) return null;
+  const key = TILE_HOSTS[0] + TILE_PATH(z, xx, y);
+  const cache = await tileCache();
+  if (cache) {
+    try {
+      const hit = await cache.match(key);
+      if (hit) return await decodeTile(await hit.blob());
+    } catch { /* fall through to the network */ }
+  }
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const res = await fetch(TILE_URL(z, xx, y), { signal });
+      // retries go to the next host in case one is misbehaving
+      const host = TILE_HOSTS[(TILE_HOSTS.indexOf(hostFor(xx, y)) + attempt) % TILE_HOSTS.length];
+      const res = await fetch(host + TILE_PATH(z, xx, y), { signal });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const bmp = await createImageBitmap(await res.blob());
-      const cv = new OffscreenCanvas(256, 256);
-      const ctx = cv.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(bmp, 0, 0);
-      const d = ctx.getImageData(0, 0, 256, 256).data;
-      const out = new Float32Array(256 * 256);
-      for (let i = 0, j = 0; i < out.length; i++, j += 4) out[i] = d[j] * 256 + d[j + 1] + d[j + 2] / 256 - 32768;
+      const blob = await res.blob();
+      const out = await decodeTile(blob);
+      if (cache) cache.put(key, new Response(blob, { headers: { 'Content-Type': 'image/png' } })).catch(() => {});
       return out;
     } catch (err) {
       if (signal?.aborted) throw err;
@@ -39,7 +83,7 @@ export function chooseZoom(bbox, maxZoom, maxTiles) {
   return { z: 6, range: r, count: tileCount(r) };
 }
 
-export async function loadTiles(z, range, { onProgress, signal, concurrency = 8 } = {}) {
+export async function loadTiles(z, range, { onProgress, signal, concurrency = 6 * TILE_HOSTS.length } = {}) {
   const jobs = [];
   for (let ty = range.y0; ty <= range.y1; ty++) for (let tx = range.x0; tx <= range.x1; tx++) jobs.push([tx, ty]);
   const tiles = new Map();
@@ -53,6 +97,7 @@ export async function loadTiles(z, range, { onProgress, signal, concurrency = 8 
     }
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, worker));
+  trimCache();
   return tiles;
 }
 
@@ -66,13 +111,17 @@ export function makeSampler(tiles, z) {
     if (!lastTile) return 0;
     return lastTile[(iy - ty * 256) * 256 + (ix - tx * 256)];
   }
-  return (lat, lon) => {
-    const X = lonToPx(lon, z) - 0.5, Y = latToPx(lat, z) - 0.5;
+  /** bilinear sample at global tile-pixel coordinates (X, Y) at zoom z */
+  function atPx(X, Y) {
+    X -= 0.5; Y -= 0.5;
     const x0 = Math.floor(X), y0 = Math.floor(Y);
     const fx = X - x0, fy = Y - y0;
     const a = px(x0, y0), b = px(x0 + 1, y0), c = px(x0, y0 + 1), d = px(x0 + 1, y0 + 1);
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
-  };
+  }
+  const sample = (lat, lon) => atPx(lonToPx(lon, z), latToPx(lat, z));
+  sample.atPx = atPx;
+  return sample;
 }
 
 /** In-place separable box blur, repeated `passes` times (approximates a Gaussian). */

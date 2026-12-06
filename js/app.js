@@ -436,12 +436,22 @@ $('genBtn').onclick = async () => {
     const sample = makeSampler(tiles, zc.z);
     const hm = new Float32Array(W * H);
     const hw = Wm / 2, hh = Hm / 2;
+    // Mercator frame: tile pixels are an affine function of map metres, so skip the per-pixel trig
+    const aff = frame.tilePxAffine ? frame.tilePxAffine(zc.z) : null;
     for (let row = 0; row < H; row++) {
       const y = (hh - row * METERS_PER_PIXEL) * sc;
       const o = row * W;
-      for (let col = 0; col < W; col++) {
-        const [lat, lon] = frame.toLatLon((col * METERS_PER_PIXEL - hw) * sc, y);
-        hm[o + col] = sample(lat, lon);
+      if (aff) {
+        const [ax, bx, cx, ay, by, cy] = aff;
+        for (let col = 0; col < W; col++) {
+          const x = (col * METERS_PER_PIXEL - hw) * sc;
+          hm[o + col] = sample.atPx(ax * x + bx * y + cx, ay * x + by * y + cy);
+        }
+      } else {
+        for (let col = 0; col < W; col++) {
+          const [lat, lon] = frame.toLatLon((col * METERS_PER_PIXEL - hw) * sc, y);
+          hm[o + col] = sample(lat, lon);
+        }
       }
       if (row % 64 === 0) { progress(0.5 + 0.25 * row / H); await yieldUI(); if (signal.aborted) throw new DOMException('Cancelled', 'AbortError'); }
     }
