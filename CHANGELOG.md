@@ -4,6 +4,10 @@
 
 - **Import card** in the result panel: everything to enter in TF3 in one box (map size, ratio, climate,
   min / max height, water level, map name), with **Copy all** and click-to-copy on each number.
+- **Transport Fever look:** new theme based on the TF3 GUI: charcoal-blue panels, slate section bars,
+  rounded steel-blue buttons, a TF3-style progress bar, and a blue map rectangle instead of orange.
+- **Logo:** a new mark (a map tile with mountains and a railway) and an uppercase wordmark in the header,
+  also used as the browser tab icon. The version number moved to the bottom of the panel, above the credits.
 - **Import checklist** behind a "Need help importing into TF3?" link under it, filled in with this map's
   name and values, with tick boxes. It replaces
   the old "How to import" section. The other numbers moved to **Map details**.

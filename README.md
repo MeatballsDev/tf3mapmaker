@@ -17,7 +17,7 @@ No install needed — only PowerShell and a modern browser (Chrome/Edge/Firefox)
 
 ## Use
 
-1. Search a place or pan the map. Drag the orange rectangle (or the pin) to position it.
+1. Search a place or pan the map. Drag the blue rectangle (or the pin) to position it.
 2. Pick **size**, **aspect ratio**, landscape/portrait and **rotation**. The thick edge is the top of the heightmap.
    Use **World scale** (1 game m = N real m, up to 1:200) or **Fit to view** to cover larger regions —
    e.g. Västernorrland→Norrbotten fits a Very Large 1:2 map at ~1:36.

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <!-- TF3 Map Maker mark: a map tile with mountains and a railway (map-symbol style) -->
+  <defs>
+    <clipPath id="tile"><rect x="1" y="1" width="46" height="46" rx="9"/></clipPath>
+  </defs>
+  <rect x="1" y="1" width="46" height="46" rx="9" fill="#3c6a97"/>
+  <g clip-path="url(#tile)">
+    <!-- contour lines -->
+    <path d="M-2 14 C10 8 20 16 30 10 S44 6 50 9" fill="none" stroke="#8eabc7" stroke-opacity=".35" stroke-width="1.2"/>
+    <path d="M-2 20 C9 15 18 22 29 16 S44 13 50 15" fill="none" stroke="#8eabc7" stroke-opacity=".25" stroke-width="1.2"/>
+    <!-- mountains -->
+    <path d="M-2 38 L14 19 L21 27 L30 14 L50 38 Z" fill="#e9eef3"/>
+    <path d="M30 14 L34.5 19.5 L31.5 18.5 L29.5 21 L27.5 18.3 Z" fill="#ffffff"/>
+    <path d="M14 19 L17.5 23 L15 22.3 L13 24 L11.5 22 Z" fill="#ffffff"/>
+    <path d="M30 14 L50 38 L40 38 L31 20 Z" fill="#b9c9d8"/>
+    <path d="M14 19 L21 27 L19 30 L15 22 Z" fill="#c9d6e2"/>
+    <!-- ground -->
+    <path d="M-2 36 C12 33 30 35 50 33 L50 50 L-2 50 Z" fill="#22282e"/>
+    <!-- railway: dark line with white dashes, like on a map -->
+    <path d="M-2 43 C12 41 22 37 32 38 S44 41 50 39" fill="none" stroke="#f4f4f4" stroke-width="3.4" stroke-linecap="butt"/>
+    <path d="M-2 43 C12 41 22 37 32 38 S44 41 50 39" fill="none" stroke="#22282e" stroke-width="1.8" stroke-dasharray="3.2 3.2"/>
+  </g>
+  <rect x="1.5" y="1.5" width="45" height="45" rx="8.5" fill="none" stroke="#8eabc7" stroke-opacity=".6"/>
+</svg>

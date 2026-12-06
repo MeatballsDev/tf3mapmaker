@@ -4,14 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TF3 Map Maker</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
   <aside id="panel">
-    <header>
-      <h1>TF3 Map Maker <small class="ver">v0.8</small></h1>
-      <p class="sub">Real-world terrain and towns → Transport Fever 3</p>
+    <header class="brand">
+      <img class="mark" src="logo.svg" alt="" width="44" height="44">
+      <div>
+        <h1><span class="tf3">TF3</span> Map Maker</h1>
+        <p class="sub">Real-world terrain &amp; towns for Transport Fever 3</p>
+      </div>
     </header>
 
     <div id="panelBody">
@@ -22,7 +26,7 @@
         <button type="submit">Go</button>
       </form>
       <ul id="searchResults" class="results"></ul>
-      <p class="hint">Or drag the orange rectangle on the map.</p>
+      <p class="hint">Or drag the blue rectangle on the map.</p>
       <div class="kv"><span>Centre</span><code id="centerOut">–</code></div>
       <label>Climate <small>(pick the same in TF3)</small>
         <select id="climateSel">
@@ -198,7 +202,7 @@
       </details>
     </section>
 
-    <footer>Map data © OpenStreetMap contributors · Elevation: AWS Terrain Tiles (Mapzen)</footer>
+    <footer><span class="ver">TF3 Map Maker v0.8</span><br>Map data © OpenStreetMap contributors · Elevation: AWS Terrain Tiles (Mapzen)</footer>
     </div>
 
     <div id="genBar">

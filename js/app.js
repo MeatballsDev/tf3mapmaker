@@ -59,8 +59,8 @@ const topo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
 });
 L.control.layers({ 'OpenStreetMap': osm, 'OpenTopoMap (relief)': topo }).addTo(map);
 
-const areaPoly = L.polygon([], { color: '#f0a63a', weight: 2, fillOpacity: 0.12 }).addTo(map);
-const topEdge = L.polyline([], { color: '#f0a63a', weight: 5 }).addTo(map);
+const areaPoly = L.polygon([], { color: '#2d5d8c', weight: 2, fillColor: '#3c6a97', fillOpacity: 0.14 }).addTo(map);
+const topEdge = L.polyline([], { color: '#2d5d8c', weight: 5 }).addTo(map);
 topEdge.bindTooltip('Top edge of heightmap', { sticky: true });
 const centerPin = L.marker(S.center, { draggable: true, title: 'Drag to move the map area' }).addTo(map);
 const townLayer = L.layerGroup().addTo(map);
