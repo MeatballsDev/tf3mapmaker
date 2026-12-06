@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TF3 Map Maker</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <aside id="panel">
+    <header>
+      <h1>TF3 Map Maker <small class="ver">v0.8</small></h1>
+      <p class="sub">Real-world terrain and towns → Transport Fever 3</p>
+    </header>
+
+    <div id="panelBody">
+    <section>
+      <h2><span class="n">1</span>Where</h2>
+      <form id="searchForm" class="row">
+        <input id="searchInput" type="search" placeholder="Search a place…" autocomplete="off">
+        <button type="submit">Go</button>
+      </form>
+      <ul id="searchResults" class="results"></ul>
+      <p class="hint">Or drag the orange rectangle on the map.</p>
+      <div class="kv"><span>Centre</span><code id="centerOut">–</code></div>
+      <label>Climate <small>(pick the same in TF3)</small>
+        <select id="climateSel">
+          <option value="temperate">Temperate</option>
+          <option value="dry">Dry</option>
+          <option value="tropical">Tropical</option>
+          <option value="subarctic">Subarctic</option>
+        </select>
+      </label>
+    </section>
+
+    <section>
+      <h2><span class="n">2</span>Map size &amp; scale</h2>
+      <div class="row">
+        <label>Size<select id="sizeSel"></select></label>
+        <label>Ratio<select id="ratioSel"></select></label>
+      </div>
+      <label class="check"><input id="landscapeChk" type="checkbox"> Landscape (wide instead of tall)</label>
+      <label>World scale <span id="scaleOut" class="val">1 : 1</span>
+        <input id="scaleRange" type="range" min="0" max="2.3" step="0.005" value="0">
+      </label>
+      <div class="row">
+        <label>1 game m = real m<input id="scaleInp" type="number" min="1" max="200" step="0.1" value="1"></label>
+        <button id="fitViewBtn" type="button" title="Scale and centre the area to fit what the map currently shows">Fit to view</button>
+      </div>
+      <label>Rotation <span id="rotOut" class="val">0°</span>
+        <input id="rotRange" type="range" min="-180" max="180" step="1" value="0">
+      </label>
+      <div class="row">
+        <label>Rotation (°)<input id="rotInp" type="number" min="-180" max="180" step="1" value="0"></label>
+        <button id="rotZeroBtn" type="button" title="Reset rotation to 0° (north up)">North up</button>
+      </div>
+      <div class="facts">
+        <div class="kv"><span>Game area</span><code id="dimsOut">–</code></div>
+        <div class="kv"><span>Real area</span><code id="realOut">–</code></div>
+        <div class="kv"><span>Heightmap</span><code id="pxOut">–</code></div>
+      </div>
+      <p id="expWarn" class="warn" hidden>Experimental size: needs <code>experimentalMapFeatures = true</code> in TF3's settings.lua and plenty of RAM.</p>
+      <details class="more">
+        <summary>More options</summary>
+        <label>Projection
+          <select id="projSel">
+            <option value="mercator">As drawn — exact rectangle on the map</option>
+            <option value="true">True scale — same km everywhere (looks skewed far north)</option>
+          </select>
+        </label>
+      </details>
+    </section>
+
+    <section>
+      <h2><span class="n">3</span>Terrain</h2>
+      <label class="check"><input id="autoHeightChk" type="checkbox"> Automatic heights <small>(recommended)</small></label>
+      <label class="check"><input id="mountainAutoChk" type="checkbox"> Keep mountains visible on big-scale maps</label>
+      <label class="check"><input id="waterChk" type="checkbox"> Sea, lakes and rivers from OpenStreetMap</label>
+      <label class="check"><input id="biomesChk" type="checkbox"> Biome masks <small>(forest, open land, rock, snow + climate layers)</small></label>
+      <p id="heightTip" class="hint" hidden></p>
+      <details class="more">
+        <summary>More options</summary>
+        <h3>Elevation</h3>
+        <label>Elevation detail
+          <select id="detailSel">
+            <option value="fast">Fast (fewer tiles)</option>
+            <option value="normal" selected>Normal</option>
+            <option value="high">High (zoom 15, many tiles)</option>
+          </select>
+        </label>
+        <div class="kv"><span>Download</span><code id="tilesOut">–</code></div>
+        <div id="slopeBox">
+          <label>Keep 90% of lowland flatter than (°)<input id="maxSlopeInp" type="number" min="1" max="60" step="1" value="12"></label>
+        </div>
+        <label>Mountain emphasis <span id="mountainOut" class="val">0.0</span>
+          <input id="mountainRange" type="range" min="0" max="4" step="0.1" value="0">
+        </label>
+        <div class="grid2">
+          <label>Height scale ×<input id="exagInp" type="number" min="0.1" max="10" step="0.1" value="1"></label>
+          <label>Smoothing (px)<input id="blurInp" type="number" min="0" max="20" step="1" value="2"></label>
+          <label>Steepest slope (°)<input id="slopeCapInp" type="number" min="0" max="89" step="1" value="35" title="Clips needle peaks, 0 = off"></label>
+          <label>Water level (m)<input id="waterInp" type="number" step="1" value="0"></label>
+        </div>
+        <label class="check"><input id="fixedChk" type="checkbox"> Fixed height range</label>
+        <div id="fixedBox" class="grid2" hidden>
+          <label>Min (m)<input id="fixedMin" type="number" step="1" value="-50"></label>
+          <label>Max (m)<input id="fixedMax" type="number" step="1" value="1500"></label>
+        </div>
+        <div id="waterBox">
+          <h3>Water</h3>
+          <div class="grid2">
+            <label>Max sea depth (m)<input id="seaInp" type="number" min="0" max="500" step="5" value="40"></label>
+            <label>Carve lakes up to (m above water)<input id="lakeInp" type="number" min="0" max="5000" step="1" value="5"></label>
+          </div>
+          <label class="check"><input id="protectChk" type="checkbox"> Keep shoreline land above water</label>
+          <label class="check"><input id="riversChk" type="checkbox"> Rivers (OSM river lines, drawn ~18 m wide)</label>
+          <label class="check"><input id="bigLakesChk" type="checkbox"> Lower lakes &amp; rivers above the water level so they show as water (in a gentle valley)</label>
+          <div id="bigLakesBox" class="grid2">
+            <label>Min lake size (game km²)<input id="bigLakeKm2Inp" type="number" min="0.001" max="100" step="0.01" value="0.02"></label>
+            <label>Max lowering (game m)<input id="bigLakeLiftInp" type="number" min="0" max="1000" step="10" value="200"></label>
+          </div>
+        </div>
+        <div id="biomesBox">
+          <h3>Biomes</h3>
+          <div class="grid2">
+            <label>Treeline (real m, 0 = auto)<input id="treelineInp" type="number" min="0" max="5000" step="50" value="0"></label>
+            <label>Untagged land
+              <select id="defaultLandSel">
+                <option value="mixed">Forest with clearings</option>
+                <option value="open">Open land</option>
+                <option value="forest">Forest</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section>
+      <h2><span class="n">4</span>Towns</h2>
+      <div class="checks" id="typeChecks"></div>
+      <div class="grid2">
+        <label>Max towns<input id="maxTownsInp" type="number" min="0" max="500" value="40"></label>
+        <label>Min spacing (m)<input id="spacingInp" type="number" min="0" max="10000" step="50" value="1500"></label>
+      </div>
+      <label>Room around towns (dry land for the starting streets)
+        <select id="townRoomSel">
+          <option value="0.4">Tight — towns stay closest to their real spot (may fail in TF3 by water)</option>
+          <option value="0.7">Close</option>
+          <option value="1" selected>Normal — always works</option>
+        </select>
+      </label>
+      <label>Starting cargo needs
+        <select id="needsSel">
+          <option value="0">None — let the game decide</option>
+          <option value="1">1 (commercial)</option>
+          <option value="2" selected>2 (commercial + industrial)</option>
+        </select>
+      </label>
+      <button id="townsBtn" type="button" class="secondary">Show / edit towns</button>
+      <div id="townsBox" hidden>
+        <div class="row between"><span id="townsCount"></span><button id="townsAllBtn" type="button" class="link">toggle all</button></div>
+        <div class="tablewrap">
+          <table id="townsTable">
+            <thead><tr><th></th><th>Name</th><th>Type</th><th>Pop.</th><th>Size</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <details class="more">
+        <summary>More options</summary>
+        <label class="check"><input id="overpassChk" type="checkbox"> Real populations via Overpass (slower, often busy)</label>
+        <p class="hint">Without it, town sizes are estimated from OSM place type — edit them in the list.</p>
+      </details>
+    </section>
+
+
+    <section id="resultSec" hidden>
+      <h2><span class="n">✓</span>Result</h2>
+      <canvas id="previewCv" title="Open the big preview"></canvas>
+      <button id="previewBtn" type="button" class="secondary">Open map preview</button>
+      <div class="settings" id="settingsOut"></div>
+      <button id="dlZip" type="button" class="primary">Download for TF3 (.zip)</button>
+      <p class="hint">Extract it into your TF3 userdata folder (the one with <code>heightmaps</code> and
+        <code>towns_industries</code>).</p>
+      <details class="more">
+        <summary>Single files</summary>
+        <div class="dl">
+          <button id="dlPng" type="button" class="secondary">Heightmap .png</button>
+          <button id="dlLua" type="button" class="secondary">Towns .lua</button>
+          <button id="dlPrev" type="button" class="secondary">Preview .png</button>
+        </div>
+      </details>
+      <details class="more">
+        <summary>How to import in Transport Fever 3</summary>
+        <ol>
+          <li>Click <b>Download for TF3</b> and extract the zip into your TF3 userdata folder.</li>
+          <li>Map editor: choose the <b>same size, ratio and climate</b>, pick the heightmap, enter the min / max / water level shown above, Import.</li>
+          <li>Import the towns file (Towns / Industries → Import, keep industries off), then let the editor
+            generate industries — it builds its supply chains around the towns.</li>
+          <li>Biomes tab (only after the heightmap): pick the masks, apply. Save + reload to clear gridlines.</li>
+        </ol>
+      </details>
+    </section>
+
+    <footer>Map data © OpenStreetMap contributors · Elevation: AWS Terrain Tiles (Mapzen)</footer>
+    </div>
+
+    <div id="genBar">
+      <div class="row">
+        <label class="grow">Map name<input id="nameInp" type="text" value="my_map" maxlength="60"></label>
+        <button id="genBtn" type="button" class="primary">Generate</button>
+        <button id="cancelBtn" type="button" class="secondary" hidden>Cancel</button>
+      </div>
+      <div id="progress" hidden><div id="progressBar"></div></div>
+      <p id="status" class="status"></p>
+    </div>
+  </aside>
+  <main id="map"></main>
+  <button id="showPreviewBtn" type="button" hidden title="Show the generated map">▦ Map preview</button>
+
+  <div id="previewOverlay" hidden>
+    <div class="pvBar">
+      <button id="pvClose" type="button" class="back" title="Back to the map (Esc)">← Back to map</button>
+      <b id="pvTitle"></b>
+      <div class="seg">
+        <button type="button" data-layer="terrain">Terrain</button>
+        <button type="button" data-layer="height">Heightmap</button>
+        <button type="button" data-layer="biomes">Biomes</button>
+        <button type="button" data-layer="slope">Steepness</button>
+      </div>
+      <label class="check"><input type="checkbox" data-show="towns"> Towns</label>
+      <span class="grow"></span>
+      <button id="pvFit" type="button">Fit</button>
+    </div>
+    <canvas id="pvCanvas"></canvas>
+    <div class="pvFoot"><div id="pvLegend"></div><div id="pvReadout"></div></div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
